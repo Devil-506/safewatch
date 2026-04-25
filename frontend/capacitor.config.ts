@@ -6,12 +6,12 @@ const config: CapacitorConfig = {
   appName: 'SafeWatch',
   webDir: 'dist',
   server: {
-    // For development — point to your Vercel URL for production APK
-    // androidScheme: 'https',
-    // url: 'https://your-app.vercel.app',
+    androidScheme: 'https',
+    url: 'https://safewatch-kcma.vercel.app',
+
     allowNavigation: [
-      '*.supabase.co',
-      'your-backend.onrender.com',
+      'https://abruozeezezfpqtprzfx.supabase.co',
+      'https://safewatch-bdj2.onrender.com',
     ],
   },
   android: {
