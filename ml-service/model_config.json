@@ -1,0 +1,60 @@
+{
+  "model_version": "1.0.0",
+  "created_at": "2026-04-24T21:50:41.540108",
+  "window_size": 100,
+  "stride": 25,
+  "sampling_rate_hz": 50,
+  "n_features": 21,
+  "feature_names": [
+    "ax",
+    "ay",
+    "az",
+    "gx",
+    "gy",
+    "gz",
+    "acc_mag",
+    "gyro_mag",
+    "jerk_x",
+    "jerk_y",
+    "jerk_z",
+    "jerk_mag",
+    "angular_jerk",
+    "roll",
+    "pitch",
+    "sma",
+    "energy_acc",
+    "energy_gyro",
+    "gyro_acc_ratio",
+    "pulse",
+    "pulse_delta"
+  ],
+  "threshold": 0.1,
+  "model_path": "alzheimer_lstm_model.keras",
+  "scaler_path": "feature_scaler.pkl",
+  "label_map": {
+    "0": "NORMAL",
+    "1": "CRISIS"
+  },
+  "test_metrics": {
+    "roc_auc": 0.9997,
+    "pr_auc": 0.9973,
+    "f1_score": 0.9987
+  },
+  "jerk_threshold": 684.8480123109265,
+  "ang_threshold": 282.26210504702027,
+  "engineered_features_doc": {
+    "acc_mag": "sqrt(ax^2+ay^2+az^2)",
+    "gyro_mag": "sqrt(gx^2+gy^2+gz^2)",
+    "jerk_x/y/z": "diff(acc_x/y/z)",
+    "jerk_mag": "sqrt(jx^2+jy^2+jz^2)",
+    "angular_jerk": "abs(diff(gyro_mag))",
+    "roll": "atan2(ay, sqrt(ax^2+az^2))",
+    "pitch": "atan2(-ax, sqrt(ay^2+az^2))",
+    "sma": "(|ax|+|ay|+|az|)/3",
+    "energy_acc": "(ax^2+ay^2+az^2)/3",
+    "energy_gyro": "(gx^2+gy^2+gz^2)/3",
+    "gyro_acc_ratio": "gyro_mag / (acc_mag + eps)",
+    "pulse": "synthetic HR proxy from energy",
+    "pulse_delta": "abs(diff(pulse))"
+  }
+}
