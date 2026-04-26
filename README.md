@@ -1,6 +1,6 @@
-# 🏥 SafeWatch v2.0 — Alzheimer Monitoring System
+# 🏥 SafeWatch — Alzheimer Monitoring System
 
-> PFA Biomedical Engineering Project  
+> PFA Project  
 > BiLSTM Crisis Detection + LLM Clinical Analysis + Real-Time Wearable Monitoring
 
 ---
@@ -83,9 +83,9 @@ safewatch/
 │   ├── main.py                 ← LSTM inference API
 │   ├── requirements.txt
 │   ├── Dockerfile
-│   ├── alzheimer_lstm_model.keras  ← PUT YOUR MODEL HERE
-│   ├── feature_scaler.pkl          ← PUT YOUR SCALER HERE
-│   └── model_config.json           ← PUT YOUR CONFIG HERE
+│   ├── alzheimer_lstm_model.keras  ← MODEL
+│   ├── feature_scaler.pkl          ← SCALER
+│   └── model_config.json           ← CONFIG
 │
 ├── render.yaml                 ← Render deployment config
 └── README.md
