@@ -27,57 +27,87 @@ const TeamManagement = () => {
 
   useEffect(() => {
     if (!user) return;
+
     const fetchTeam = async () => {
-      setLoading(true);
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
+      try {
+        setLoading(true);
 
-      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`${API_URL}/api/admin/users`, {
-        headers: { ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
-      });
+        // ✅ FIX: Only ONE session declaration
+        const { data: { session } } = await supabase.auth.getSession();
 
-      if (!res.ok) {
-        toast.error("Failed to load team");
-        setLoading(false);
-        return;
+        if (!session) {
+          setLoading(false);
+          return;
+        }
+
+        const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
+
+        const res = await fetch(`${API_URL}/api/admin/users`, {
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+
+        if (!res.ok) {
+          toast.error("Failed to load team");
+          return;
+        }
+
+        const resData = await res.json();
+        setMembers(resData.users || []);
+
+      } catch (error) {
+        console.error("Fetch error:", error);
+        toast.error("Something went wrong");
+      } finally {
+        setLoading(false); // ✅ always stops loading
       }
-
-      const resData = await res.json();
-      setMembers(resData.users || []);
-      setLoading(false);
     };
+
     fetchTeam();
   }, [user]);
 
   const updateRole = async (memberId: string, newRole: string) => {
-    const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
-    const { data: { session } } = await supabase.auth.getSession();
-    const res = await fetch(`${API_URL}/api/admin/users/${memberId}/role`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      },
-      body: JSON.stringify({ role: newRole }),
-    });
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
+      const { data: { session } } = await supabase.auth.getSession();
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      toast.error(errData.error || "Failed to update role");
-      return;
+      const res = await fetch(`${API_URL}/api/admin/users/${memberId}/role`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token
+            ? { Authorization: `Bearer ${session.access_token}` }
+            : {}),
+        },
+        body: JSON.stringify({ role: newRole }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        toast.error(errData.error || "Failed to update role");
+        return;
+      }
+
+      // ✅ instant UI update
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === memberId ? { ...m, role: newRole } : m
+        )
+      );
+
+      toast.success("Role updated");
+
+    } catch (err) {
+      console.error(err);
+      toast.error("Network error");
     }
-
-    setMembers((prev) =>
-      prev.map((m) => (m.id === memberId ? { ...m, role: newRole } : m))
-    );
-    toast.success("Role updated via secure backend");
   };
 
+  // ✅ safer filter
   const filtered = members.filter(
     (m) =>
-      m.name.toLowerCase().includes(search.toLowerCase()) ||
+      (m.name || "").toLowerCase().includes(search.toLowerCase()) ||
       (m.email || "").toLowerCase().includes(search.toLowerCase())
   );
 
@@ -109,33 +139,33 @@ const TeamManagement = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
         <Card className="glass rounded-2xl">
           <CardContent className="p-3 flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Users className="h-4 w-4 text-primary" />
-            </div>
+            <Users className="h-4 w-4 text-primary" />
             <div>
               <p className="text-lg font-bold">{members.length}</p>
               <p className="text-[10px] text-muted-foreground">Total Members</p>
             </div>
           </CardContent>
         </Card>
+
         <Card className="glass rounded-2xl">
           <CardContent className="p-3 flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-warning/10 flex items-center justify-center">
-              <Crown className="h-4 w-4 text-warning" />
-            </div>
+            <Crown className="h-4 w-4 text-warning" />
             <div>
-              <p className="text-lg font-bold">{members.filter((m) => m.role === "admin").length}</p>
+              <p className="text-lg font-bold">
+                {members.filter((m) => m.role === "admin").length}
+              </p>
               <p className="text-[10px] text-muted-foreground">Admins</p>
             </div>
           </CardContent>
         </Card>
+
         <Card className="glass rounded-2xl">
           <CardContent className="p-3 flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-accent/10 flex items-center justify-center">
-              <UserCheck className="h-4 w-4 text-accent" />
-            </div>
+            <UserCheck className="h-4 w-4 text-accent" />
             <div>
-              <p className="text-lg font-bold">{members.filter((m) => m.role === "caregiver").length}</p>
+              <p className="text-lg font-bold">
+                {members.filter((m) => m.role === "caregiver").length}
+              </p>
               <p className="text-[10px] text-muted-foreground">Caregivers</p>
             </div>
           </CardContent>
@@ -157,6 +187,7 @@ const TeamManagement = () => {
             >
               <Card className="glass rounded-2xl">
                 <CardContent className="p-3 flex items-center gap-3">
+
                   <Avatar className="h-10 w-10">
                     <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
                       {member.name
@@ -164,24 +195,17 @@ const TeamManagement = () => {
                         : "??"}
                     </AvatarFallback>
                   </Avatar>
+
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold truncate">{member.name || "Unnamed"}</p>
-                      <Badge
-                        variant={member.role === "admin" ? "default" : "secondary"}
-                        className="text-[9px] rounded-full h-4 px-1.5"
-                      >
-                        {member.role === "admin" ? (
-                          <><Crown className="h-2.5 w-2.5 mr-0.5" /> Admin</>
-                        ) : (
-                          <><Shield className="h-2.5 w-2.5 mr-0.5" /> Caregiver</>
-                        )}
-                      </Badge>
-                    </div>
+                    <p className="text-sm font-semibold truncate">
+                      {member.name || "Unnamed"}
+                    </p>
+
                     <p className="text-[10px] text-muted-foreground truncate">
-                      {member.email || "No email"} · {member.patient_count} patient{member.patient_count !== 1 ? "s" : ""}
+                      {member.email || "No email"} · {member.patient_count ?? 0} patient{member.patient_count !== 1 ? "s" : ""}
                     </p>
                   </div>
+
                   {member.id !== user?.id ? (
                     <Select
                       value={member.role}
@@ -196,12 +220,16 @@ const TeamManagement = () => {
                       </SelectContent>
                     </Select>
                   ) : (
-                    <Badge variant="outline" className="text-[9px] rounded-full">You</Badge>
+                    <Badge variant="outline" className="text-[9px] rounded-full">
+                      You
+                    </Badge>
                   )}
+
                 </CardContent>
               </Card>
             </motion.div>
           ))}
+
           {filtered.length === 0 && (
             <div className="text-center py-12">
               <Users className="h-10 w-10 mx-auto text-muted-foreground/20 mb-2" />
