@@ -1,4 +1,0 @@
-Copy these 3 files from your Colab training output into this directory:
-  - alzheimer_lstm_model.keras
-  - feature_scaler.pkl
-  - model_config.json
