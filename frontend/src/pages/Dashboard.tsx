@@ -84,17 +84,22 @@ const Dashboard = () => {
     setAiAnalysis(prev => ({ ...prev, loading: true }));
     try {
       const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
-      const sessionRes = await supabase.auth.getSession();
-      const token = sessionRes.data.session?.access_token;
+      // Refresh session to ensure token is fresh before calling backend
+      const { data: { session } } = await supabase.auth.refreshSession();
+      const token = session?.access_token;
+      if (!token) throw new Error("Not authenticated");
       const res = await fetch(`${API_URL}/api/analysis/anomaly`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ patient_id: selectedPatient, window_minutes: 10 }),
       });
-      if (!res.ok) throw new Error("Analysis failed");
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || `Analysis failed (${res.status})`);
+      }
       const data = await res.json();
       if (data?.analysis && data.analysis.classification !== "unknown") {
         setAiAnalysis({ insight: data.analysis, stats: data.stats, timestamp: new Date(), loading: false });
