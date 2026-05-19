@@ -32,7 +32,7 @@ const AIAssistant = () => {
   const { toast }  = useToast();
 
   const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
-  const AI_URL = import.meta.env.VITE_AI_URL || import.meta.env.VITE_API_URL || "http://localhost:4000";
+  const AI_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
   useEffect(() => {
     supabase.from("patients").select("id, name").order("name").then(({ data }) => {
       setPatients(data || []);
@@ -60,7 +60,7 @@ const AIAssistant = () => {
       const sessRes = await supabase.auth.getSession();
       const token   = sessRes.data.session?.access_token;
 
-      const resp = await fetch(`${AI_URL}/api/public/chat`, {
+      const resp = await fetch(`${AI_URL}/api/ai/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
