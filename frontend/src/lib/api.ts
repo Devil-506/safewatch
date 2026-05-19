@@ -9,6 +9,15 @@ import { supabase } from '@/integrations/supabase/client';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
+// Warn in production if the API URL isn't configured
+if (!import.meta.env.VITE_API_URL && import.meta.env.PROD) {
+  console.error(
+    '[SafeWatch] VITE_API_URL is not set!\n' +
+    'Add it to Vercel → Settings → Environment Variables:\n' +
+    '  VITE_API_URL = https://your-backend.onrender.com'
+  );
+}
+
 // ── Get current session token ────────────────────────────────────
 async function getToken(): Promise<string | null> {
   const { data: { session } } = await supabase.auth.getSession();
