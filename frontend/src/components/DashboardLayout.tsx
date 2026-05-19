@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { OfflineBanner } from "@/components/OfflineBanner";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import NotificationCenter from "@/components/NotificationCenter";
+import OfflineBanner from "@/components/OfflineBanner";
 
 const navItems = [
   { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
