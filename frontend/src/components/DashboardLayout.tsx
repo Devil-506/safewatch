@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
