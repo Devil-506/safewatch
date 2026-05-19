@@ -1,6 +1,6 @@
 // src/components/OfflineBanner.tsx
 // Shows offline/syncing status and pending operations count
-import { OfflineBanner } from "@/components/OfflineBanner";
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { useNetworkStatus, useAutoSync } from '@/hooks/useOfflineStorage';
 import { WifiOff, Wifi, RefreshCw, CloudOff, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
