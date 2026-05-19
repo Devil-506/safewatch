@@ -49,6 +49,3 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </ErrorBoundary>
 );
-
-
-createRoot(document.getElementById("root")!).render(<App />);
