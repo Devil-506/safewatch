@@ -1,0 +1,66 @@
+# ═══════════════════════════════════════════════════════════════════
+#  render.yaml — Deploy SafeWatch on Render.com
+#  Run: connect your GitHub repo to Render, it auto-reads this file
+# ═══════════════════════════════════════════════════════════════════
+
+services:
+  # ── Node.js Backend ─────────────────────────────────────────────
+  - type: web
+    name: safewatch-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: FRONTEND_URL
+        sync: false          # Set in Render dashboard
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEFAULT_AI_MODE
+        value: auto
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_BASE_URL
+        value: https://ai.gateway.lovable.dev/v1
+      - key: OPENAI_MODEL
+        value: openai/gpt-4o
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ML_SERVICE_URL
+        sync: false          # Set after ML service is deployed
+      - key: ML_SERVICE_API_KEY
+        generateValue: true
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_FROM
+        sync: false
+
+  # ── Python ML Service ────────────────────────────────────────────
+  - type: web
+    name: safewatch-ml
+    runtime: docker
+    rootDir: ml-service
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: ML_SERVICE_API_KEY
+        sync: false          # Must match backend's ML_SERVICE_API_KEY
+      - key: MODEL_PATH
+        value: alzheimer_lstm_model.keras
+      - key: SCALER_PATH
+        value: feature_scaler.pkl
+      - key: CONFIG_PATH
+        value: model_config.json
