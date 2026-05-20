@@ -17,9 +17,9 @@ import json
 import tensorflow as tf
 
 app = FastAPI(
-    title="SafeWatch ML Service v2",
+    title="SafeWatch ML Service v3",
     description="BiLSTM Alzheimer crisis detection — IMU + Clinical + Optional BP",
-    version="2.0.0"
+    version="3.0.0"
 )
 
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -32,9 +32,9 @@ def verify_api_key(key: str = Security(API_KEY_HEADER)):
         raise HTTPException(status_code=403, detail="Invalid API key")
     return key
 
-MODEL_PATH  = os.getenv("MODEL_PATH",  "safewatch_v2_model.keras")
-SCALER_PATH = os.getenv("SCALER_PATH", "safewatch_v2_scaler.pkl")
-CONFIG_PATH = os.getenv("CONFIG_PATH", "safewatch_v2_config.json")
+MODEL_PATH  = os.getenv("MODEL_PATH",  "safewatch_v3_model.keras")
+SCALER_PATH = os.getenv("SCALER_PATH", "safewatch_v3_scaler.pkl")
+CONFIG_PATH = os.getenv("CONFIG_PATH", "safewatch_v3_config.json")
 
 model  = None
 scaler = None
