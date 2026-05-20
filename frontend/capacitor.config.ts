@@ -8,9 +8,9 @@ const config: CapacitorConfig = {
   // No server.url here → APK loads from bundled dist (true offline!)
 
   android: {
-    allowMixedContent: false,
+    allowMixedContent: true,
     captureInput: true,
-    webContentsDebuggingEnabled: false,
+    webContentsDebuggingEnabled: true,
     allowNavigation: [
       '*.supabase.co',
       '*.onrender.com',
