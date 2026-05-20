@@ -54,6 +54,9 @@ async function callLSTM(sensorData) {
     { readings: sensorData.map(d => ({
         ax: d.accelerometer_x, ay: d.accelerometer_y, az: d.accelerometer_z,
         gx: d.gyroscope_x,     gy: d.gyroscope_y,     gz: d.gyroscope_z,
+        // Pass cardiac data — model uses these for cardiac_stress feature
+        systolic_bp:  d.systolic_bp  ?? 135,
+        diastolic_bp: d.diastolic_bp ?? 85,
       }))
     },
     {
@@ -113,8 +116,22 @@ async function callLLM(patient, sensorData) {
   const restingPct = Math.round(magnitudes.filter(m => m >= profile.restMagLow && m <= profile.restMagHigh).length / magnitudes.length * 100);
   const spikes     = magnitudes.filter(m => m > profile.fallThreshold).length;
 
+  // Cardiac stats (only from rows that have data)
+  const cardiacRows = sensorData.filter(d => d.heart_bpm && d.heart_bpm > 0);
+  const hasCardiac  = cardiacRows.length > 0;
+  const avgHR   = hasCardiac ? cardiacRows.reduce((a, d) => a + d.heart_bpm, 0) / cardiacRows.length : null;
+  const maxHR   = hasCardiac ? Math.max(...cardiacRows.map(d => d.heart_bpm)) : null;
+  const avgSBP  = hasCardiac ? cardiacRows.reduce((a, d) => a + (d.systolic_bp  || 0), 0) / cardiacRows.length : null;
+  const avgDBP  = hasCardiac ? cardiacRows.reduce((a, d) => a + (d.diastolic_bp || 0), 0) / cardiacRows.length : null;
+  const spo2Rows = sensorData.filter(d => d.spo2 && d.spo2 > 0);
+  const avgSpO2 = spo2Rows.length > 0 ? spo2Rows.reduce((a, d) => a + d.spo2, 0) / spo2Rows.length : null;
+
+  const cardiacSummary = hasCardiac
+    ? `- Heart rate: avg=${avgHR.toFixed(0)} bpm, max=${maxHR.toFixed(0)} bpm\n- Blood pressure: ${avgSBP.toFixed(0)}/${avgDBP.toFixed(0)} mmHg (estimated)\n- SpO2: ${avgSpO2 ? avgSpO2.toFixed(0)+'%' : 'no data'}`
+    : '- Cardiac sensor: no data in this window';
+
   const systemPrompt = 'You are a clinical biomedical AI for SafeWatch elderly monitoring. Respond ONLY with valid JSON. No markdown, no explanation.';
-  const userPrompt = `Analyze IMU sensor data for an elderly patient and return a clinical assessment.
+  const userPrompt = `Analyze IMU + cardiac sensor data for an elderly patient and return a clinical assessment.
 
 PATIENT: ${patient?.name || 'Unknown'}, Age: ${patient?.age || 'Unknown'} (${profile.label})
 NOTES: ${patient?.condition_notes || 'None'}
@@ -126,11 +143,14 @@ THRESHOLDS (age-adapted ${profile.label}):
 - Normal walking: ${profile.walkMagLow}–${profile.walkMagHigh} m/s²
 - Resting: ${profile.restMagLow}–${profile.restMagHigh} m/s²
 
-SENSOR SUMMARY (${sensorData.length} samples):
+IMU SUMMARY (${sensorData.length} samples):
 - Acc magnitude: mean=${avgMag.toFixed(2)}, max=${maxMag.toFixed(2)}, min=${minMag.toFixed(2)}, σ=${stdDev.toFixed(2)} m/s²
 - Gyro magnitude: mean=${avgGyro.toFixed(2)}, max=${maxGyro.toFixed(2)} °/s
 - Resting: ${restingPct}% of samples
 - Fall threshold spikes: ${spikes}
+
+CARDIAC SUMMARY:
+${cardiacSummary}
 
 Classify as ONE of: normal_resting, normal_walking, abnormal_gait, shuffling, possible_fall, post_fall_immobility, tremor, agitation, wandering, sedentary_prolonged
 Risk: low | medium | high | critical
