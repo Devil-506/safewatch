@@ -9,7 +9,6 @@ router.post('/reading', async (req, res) => {
   try {
     const { patient_id, device_id, readings } = req.body;
 
-    // Resolve patient_id from device_id if needed
     let resolvedPatientId = patient_id;
     if (!resolvedPatientId && device_id) {
       const { data: p } = await supabaseAdmin
@@ -29,12 +28,6 @@ router.post('/reading', async (req, res) => {
       const gy = r.gyroscope_y    ?? r.gy ?? 0;
       const gz = r.gyroscope_z    ?? r.gz ?? 0;
 
-      // Cardiac — only include if sent (non-zero)
-      const heart_bpm    = r.heart_bpm    > 0 ? r.heart_bpm    : null;
-      const systolic_bp  = r.systolic_bp  > 0 ? r.systolic_bp  : null;
-      const diastolic_bp = r.diastolic_bp > 0 ? r.diastolic_bp : null;
-      const spo2         = r.spo2         > 0 ? r.spo2         : null;
-
       return {
         patient_id: resolvedPatientId,
         accelerometer_x: ax,
@@ -44,28 +37,36 @@ router.post('/reading', async (req, res) => {
         gyroscope_y: gy,
         gyroscope_z: gz,
         magnitude: Math.sqrt(ax*ax + ay*ay + az*az),
-        heart_bpm,
-        systolic_bp,
-        diastolic_bp,
-        spo2,
+        // Cardiac — only included if column exists in DB (safe: null if not)
+        ...(r.heart_bpm    > 0 && { heart_bpm:    r.heart_bpm    }),
+        ...(r.systolic_bp  > 0 && { systolic_bp:  r.systolic_bp  }),
+        ...(r.diastolic_bp > 0 && { diastolic_bp: r.diastolic_bp }),
+        ...(r.spo2         > 0 && { spo2:         r.spo2         }),
       };
     });
 
-    const { data, error } = await supabaseAdmin
-      .from('sensor_data').insert(rows).select();
+    // Try inserting with cardiac fields first
+    let data, error;
+    ({ data, error } = await supabaseAdmin.from('sensor_data').insert(rows).select());
+
+    // If it fails (cardiac columns don't exist yet), retry with IMU-only rows
+    if (error && error.message?.includes('column')) {
+      logger.warn('Cardiac columns missing — inserting IMU-only. Run 002_cardiac_sensor.sql to enable cardiac data.');
+      const imuOnly = rows.map(({ heart_bpm, systolic_bp, diastolic_bp, spo2, ...rest }) => rest);
+      ({ data, error } = await supabaseAdmin.from('sensor_data').insert(imuOnly).select());
+    }
+
     if (error) throw error;
 
-    // Fall detection alerts
+    // Alerts
     for (const row of rows) {
       if (row.magnitude > 25) {
         await supabaseAdmin.from('alerts').insert({
           patient_id: resolvedPatientId,
-          type: 'fall',
-          severity: 'critical',
+          type: 'fall', severity: 'critical',
           message: `Fall detected! Magnitude: ${row.magnitude.toFixed(1)} m/s²`,
         });
       }
-      // Cardiac alert — HR out of normal range
       if (row.heart_bpm && (row.heart_bpm < 50 || row.heart_bpm > 120)) {
         await supabaseAdmin.from('alerts').insert({
           patient_id: resolvedPatientId,
@@ -74,7 +75,6 @@ router.post('/reading', async (req, res) => {
           message: `Abnormal heart rate: ${row.heart_bpm.toFixed(0)} BPM`,
         });
       }
-      // SpO2 alert
       if (row.spo2 && row.spo2 < 94) {
         await supabaseAdmin.from('alerts').insert({
           patient_id: resolvedPatientId,
