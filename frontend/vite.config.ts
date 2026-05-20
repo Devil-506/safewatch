@@ -2,7 +2,6 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
-// https://vitejs.dev/config/
 export default defineConfig({
   base: './',
   server: {
@@ -23,11 +22,18 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor:   ["react", "react-dom", "react-router-dom"],
-          ui:       ["framer-motion", "lucide-react", "sonner"],
-          charts:   ["recharts"],
-          supabase: ["@supabase/supabase-js"],
+        // Vite 8 (Rolldown) requires manualChunks as a function, not an object
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router-dom'))
+              return 'vendor';
+            if (id.includes('framer-motion') || id.includes('lucide-react') || id.includes('sonner'))
+              return 'ui';
+            if (id.includes('recharts'))
+              return 'charts';
+            if (id.includes('@supabase'))
+              return 'supabase';
+          }
         },
       },
     },
