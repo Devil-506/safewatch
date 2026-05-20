@@ -13,10 +13,10 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>SafeWatch</title>
     <script>
-      // Register service worker for offline support
-      if ('serviceWorker' in navigator) {
+      // Only register SW in browser, NOT in Capacitor WebView
+      if ('serviceWorker' in navigator && !window.Capacitor) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
         });
       }
     </script>
