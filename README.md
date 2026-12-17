@@ -1,5 +1,7 @@
 # SafeWatch
 
+[← Portfolio biomédical / Biomedical engineering portfolio](https://github.com/Devil-506/ai_chatbot_frontend/blob/main/PORTFOLIO.md)
+
 Biomedical engineering prototype for exploring wearable motion signals and caregiver alerts. It connects a React dashboard to an Express API and a Python inference service.
 
 **Research prototype only.** Use synthetic records. Do not rely on this project for emergencies, diagnosis or patient monitoring. The current feature extractor returns 47 columns, while the bundled model expects 48. The missing `acc_cv` column shifts subsequent values. Treat predictions as unreliable until the original training transformation has been verified.
