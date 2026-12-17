@@ -4,7 +4,7 @@
 
 Biomedical engineering prototype for exploring wearable motion signals and caregiver alerts. It connects a React dashboard to an Express API and a Python inference service.
 
-**Research prototype only.** Use synthetic records. Do not rely on this project for emergencies, diagnosis or patient monitoring. The current feature extractor returns 47 columns, while the bundled model expects 48. The missing `acc_cv` column shifts subsequent values. Treat predictions as unreliable until the original training transformation has been verified.
+**Research prototype only.** Use synthetic records. Do not rely on this project for emergencies, diagnosis or patient monitoring. The current feature extractor returns 47 columns, while the bundled model expects 48. The missing `acc_cv` column shifts subsequent values. The inference endpoint rejects this mismatch with HTTP 503 rather than padding or silently reordering features. Restore and verify the original training transformation before enabling predictions.
 
 ## How much signal can a short dropout hide?
 
@@ -41,7 +41,7 @@ Use an isolated test environment. A complete deployment needs a Supabase schema 
 
 ### Database and model
 
-Review [the migration](backend/migrations/001_admin_settings.sql) against your test schema. The repository already includes `safewatch_v3_model.keras`, `safewatch_v3_scaler.pkl` and `safewatch_v3_config.json` in `ml-service/`. The original Render blueprint uses older filenames. Verify all three path settings before attempting to load a model.
+Review [the migration](backend/migrations/001_admin_settings.sql) against your test schema. The repository already includes `safewatch_v3_model.keras`, `safewatch_v3_scaler.pkl` and `safewatch_v3_config.json` in `ml-service/`. The Render blueprint points to these three v3 artifacts. Existing deployments must verify their environment variables before redeployment.
 
 ### Backend services
 
@@ -107,7 +107,7 @@ In Android Studio: **Build → Generate Signed Bundle/APK → APK**
 
 ## Analysis modes
 
-The [analysis service](backend/src/services/aiService.js) can call a local model service, an external language model or both in sequence. In automatic mode, model errors can send records to the external provider. Use only fictitious examples and disable outbound integrations during local tests.
+The [analysis service](backend/src/services/aiService.js) can call a local model service, an external language model or both in sequence. The default is local LSTM mode. External LLM requests require explicit server-side opt-in via `ALLOW_EXTERNAL_LLM=true` in isolated synthetic-data demonstrations. Schema errors do not trigger cloud fallback. Use only fictitious examples and disable outbound integrations during local tests.
 
 ## Sensor input
 
@@ -125,3 +125,7 @@ The [sensor route](backend/src/routes/sensor.js) accepts a device identifier and
 ## Security boundaries
 
 Keep service-role keys, messaging credentials and provider tokens on the server. All Vite variables are visible to browsers. Review access controls on each route, especially sensor ingestion, before exposing the API. Set a strong shared `ML_SERVICE_API_KEY` on both services. Leave SMS disabled in demonstrations.
+
+## Inference contract regression tests
+
+From `ml-service/`, install `requirements.txt` in a Python 3.11 environment and run `python -m unittest -v test_contract`. The suite mocks model and scaler predictions; it does not validate the trained model clinically. A schema mismatch must stop inference until the training-time feature definition is recovered.
