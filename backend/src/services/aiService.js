@@ -41,7 +41,7 @@ async function getAIMode(patientId) {
     if (globalSetting?.value) return globalSetting.value;
   } catch (_) {}
 
-  return process.env.DEFAULT_AI_MODE || 'auto';
+  return process.env.DEFAULT_AI_MODE || 'lstm';
 }
 
 // ── Call the Python LSTM ML service ──────────────────────────────────
@@ -55,8 +55,8 @@ async function callLSTM(sensorData) {
         ax: d.accelerometer_x, ay: d.accelerometer_y, az: d.accelerometer_z,
         gx: d.gyroscope_x,     gy: d.gyroscope_y,     gz: d.gyroscope_z,
         // Pass cardiac data — model uses these for cardiac_stress feature
-        systolic_bp:  d.systolic_bp  ?? 135,
-        diastolic_bp: d.diastolic_bp ?? 85,
+        systolic_bp:  d.systolic_bp  ?? null,
+        diastolic_bp: d.diastolic_bp ?? null,
       }))
     },
     {
@@ -85,7 +85,7 @@ async function callLSTM(sensorData) {
     observations: isCrisis
       ? [
           `LSTM model detected crisis pattern with ${result.confidence_pct}% confidence.`,
-          `Probability score: ${(prob * 100).toFixed(1)}% (threshold: ${(result.threshold_used * 100).toFixed(0)}%).`,
+          `Probability score: ${(prob * 100).toFixed(1)}% (threshold: ${(result.threshold * 100).toFixed(0)}%).`,
         ]
       : [
           `LSTM model classified behavior as normal (confidence: ${result.confidence_pct}%).`,
@@ -100,6 +100,9 @@ async function callLSTM(sensorData) {
 
 // ── Call the LLM (OpenAI/Gemini) ─────────────────────────────────────
 async function callLLM(patient, sensorData) {
+  if (process.env.ALLOW_EXTERNAL_LLM !== 'true') {
+    throw new Error('External LLM disabled; use synthetic records only in explicitly enabled test deployments');
+  }
   const ageGroup = patient?.age_group || 'unknown';
   const profile  = AGE_PROFILES[ageGroup] || AGE_PROFILES.unknown;
 
@@ -266,6 +269,10 @@ async function analyzePatientData(patientId, windowMinutes = 10) {
       analysis = await callLSTM(sensorData);
       logger.info('✅ Used LSTM model');
     } catch (err) {
+      // Invalid inputs and schema errors must not trigger an external transfer.
+      if (err.response?.status === 422 || err.response?.data?.detail === 'feature_schema_mismatch') {
+        throw err;
+      }
       logger.warn(`LSTM unavailable, falling back to LLM: ${err.message}`);
       analysis = await callLLM(patient, sensorData);
       usedMode = 'llm_fallback';
