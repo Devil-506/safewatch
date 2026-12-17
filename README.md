@@ -1,6 +1,6 @@
 # SafeWatch
 
-[← Portfolio biomédical / Biomedical engineering portfolio](https://github.com/Devil-506/ai_chatbot_frontend/blob/main/PORTFOLIO.md)
+[← Profil GitHub / GitHub profile](https://github.com/Devil-506)
 
 Biomedical engineering prototype for exploring wearable motion signals and caregiver alerts. It connects a React dashboard to an Express API and a Python inference service.
 
