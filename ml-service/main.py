@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════
-#  SafeWatch ML Service v2 — FastAPI + BiLSTM Crisis Detector
+#  SafeWatch ML Service v3 — FastAPI + BiLSTM Crisis Detector
 #  Blood pressure sensor is OPTIONAL
 #  Deploy on Render.com (Docker service)
 # ═══════════════════════════════════════════════════════════════════
@@ -11,10 +11,9 @@ from fastapi.security import APIKeyHeader
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import joblib
 import json
-import tensorflow as tf
 
 app = FastAPI(
     title="SafeWatch ML Service v3",
@@ -49,6 +48,7 @@ async def load_model():
     ]:
         if os.path.exists(m_path):
             print(f"Loading model: {m_path}")
+            import tensorflow as tf
             model  = tf.keras.models.load_model(m_path)
             scaler = joblib.load(s_path)
             with open(c_path) as f:
@@ -211,34 +211,47 @@ class SensorReading(BaseModel):
     hour:                   Optional[int]   = None
 
     def to_dict(self) -> dict:
-        d = self.dict()
+        d = self.model_dump()
         if d["hour"]          is None: d["hour"]          = datetime.now().hour
         if d["age"]           is None: d["age"]           = 75
         if d["mmse"]          is None: d["mmse"]          = 15
         if d["bmi"]           is None: d["bmi"]           = 27
         if d["sleep_quality"] is None: d["sleep_quality"] = 7
+        for key in ("disorientation", "memory_complaints", "cardiovascular_disease", "hypertension"):
+            if d[key] is None:
+                d[key] = 0
         return d
 
 class WindowRequest(BaseModel):
-    readings: List[SensorReading]
+    readings: List[SensorReading] = Field(min_length=1)
 
 # ── Endpoints ─────────────────────────────────────────────────────
+def feature_schema_matches():
+    return bool(config and config.get("n_features") == len(FEATURE_NAMES_V2)
+                and config.get("feature_names") == FEATURE_NAMES_V2)
+
+
 @app.get("/health")
 def health():
     return {
-        "status":       "ok" if model else "no_model",
-        "service":      "SafeWatch ML Service v2",
+        "status":       ("no_model" if model is None else
+                         "ok" if feature_schema_matches()
+                         else "feature_schema_mismatch"),
+        "service":      "SafeWatch ML Service v3",
         "model_loaded": model is not None,
-        "version":      config.get("model_version") if config else None,
+        "version":      config.get("model_version", config.get("version")) if config else None,
         "metrics":      config.get("test_metrics") if config else None,
         "bp_optional":  True,
-        "timestamp":    datetime.utcnow().isoformat(),
+        "timestamp":    datetime.now(timezone.utc).isoformat(),
     }
 
 @app.post("/predict/window")
 def predict_window(req: WindowRequest, _: str = Depends(verify_api_key)):
     if model is None:
         raise HTTPException(503, "Model not loaded")
+
+    if not feature_schema_matches():
+        raise HTTPException(503, "feature_schema_mismatch")
 
     ws  = config["window_size"]
     nf  = config["n_features"]
@@ -248,19 +261,18 @@ def predict_window(req: WindowRequest, _: str = Depends(verify_api_key)):
 
     # Pad or trim
     if len(readings) < ws:
-        readings = [readings[-1]] * (ws - len(readings)) + readings
+        readings = [readings[0]] * (ws - len(readings)) + readings
     elif len(readings) > ws:
         readings = readings[-ws:]
 
     feats = [compute_features(r, readings[i-1] if i>0 else None) for i,r in enumerate(readings)]
     arr   = np.array(feats, dtype=np.float32)
 
-    # Feature dim mismatch guard
+    # A missing feature in the middle would shift every following input.
     if arr.shape[1] != nf:
-        if arr.shape[1] < nf:
-            arr = np.hstack([arr, np.zeros((arr.shape[0], nf-arr.shape[1]), dtype=np.float32)])
-        else:
-            arr = arr[:, :nf]
+        raise HTTPException(503, "feature_schema_mismatch")
+    if not np.isfinite(arr).all():
+        raise HTTPException(422, "Non-finite input features")
 
     arr_norm = scaler.transform(arr.reshape(-1,nf)).reshape(1,ws,nf)
     prob     = float(model.predict(arr_norm, verbose=0)[0][0])
@@ -294,7 +306,7 @@ def model_info(_: str = Depends(verify_api_key)):
     if not config:
         raise HTTPException(503, "Model not loaded")
     return {
-        "model_version": config.get("model_version"),
+        "model_version": config.get("model_version", config.get("version")),
         "window_size":   config.get("window_size"),
         "n_features":    config.get("n_features"),
         "threshold":     config.get("threshold"),

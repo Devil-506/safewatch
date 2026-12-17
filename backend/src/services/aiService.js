@@ -55,8 +55,8 @@ async function callLSTM(sensorData) {
         ax: d.accelerometer_x, ay: d.accelerometer_y, az: d.accelerometer_z,
         gx: d.gyroscope_x,     gy: d.gyroscope_y,     gz: d.gyroscope_z,
         // Pass cardiac data — model uses these for cardiac_stress feature
-        systolic_bp:  d.systolic_bp  ?? 135,
-        diastolic_bp: d.diastolic_bp ?? 85,
+        systolic_bp:  d.systolic_bp  ?? null,
+        diastolic_bp: d.diastolic_bp ?? null,
       }))
     },
     {
@@ -266,6 +266,10 @@ async function analyzePatientData(patientId, windowMinutes = 10) {
       analysis = await callLSTM(sensorData);
       logger.info('✅ Used LSTM model');
     } catch (err) {
+      // Invalid inputs and schema errors must not trigger an external transfer.
+      if (err.response?.status === 422 || err.response?.data?.detail === 'feature_schema_mismatch') {
+        throw err;
+      }
       logger.warn(`LSTM unavailable, falling back to LLM: ${err.message}`);
       analysis = await callLLM(patient, sensorData);
       usedMode = 'llm_fallback';

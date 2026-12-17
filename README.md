@@ -2,7 +2,7 @@
 
 Biomedical engineering prototype for exploring wearable motion signals and caregiver alerts. It connects a React dashboard to an Express API and a Python inference service.
 
-**Research prototype only.** Use synthetic records. Do not rely on this project for emergencies, diagnosis or patient monitoring. The current feature extractor returns 47 columns, while the bundled model expects 48. The missing `acc_cv` column shifts subsequent values. Treat predictions as unreliable until the original training transformation has been verified.
+**Research prototype only.** Use synthetic records. Do not rely on this project for emergencies, diagnosis or patient monitoring. The current feature extractor returns 47 columns, while the bundled model expects 48. The missing `acc_cv` column shifts subsequent values. This branch blocks prediction with HTTP 503 when feature names or dimensions do not match. Restore and verify the original training transformation before enabling v3 inference. Run `cd ml-service` and `python -m unittest test_contract` with the service dependencies installed to check the guard using test doubles.
 
 ## Build the web interface
 
