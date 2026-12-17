@@ -1,131 +1,41 @@
-# 🏥 SafeWatch v2.0 — Alzheimer Monitoring System
+# SafeWatch
 
-> PFA Biomedical Engineering Project  
-> BiLSTM Crisis Detection + LLM Clinical Analysis + Real-Time Wearable Monitoring
+Biomedical engineering prototype for exploring wearable motion signals and caregiver alerts. It connects a React dashboard to an Express API and a Python inference service.
 
----
+**Research prototype only.** Use synthetic records. Do not rely on this project for emergencies, diagnosis or patient monitoring. The current feature extractor returns 47 columns, while the bundled model expects 48. The missing `acc_cv` column shifts subsequent values. Treat predictions as unreliable until the original training transformation has been verified.
 
-## 🏗️ Architecture
+## Build the web interface
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                     MOBILE APK                          │
-│            React + Capacitor (Android Studio)            │
-│              ↕ REST + Socket.IO                         │
-├─────────────────────────────────────────────────────────┤
-│              FRONTEND (Vercel)                          │
-│         React 18 + Vite + TailwindCSS                   │
-│              ↕ REST API calls                           │
-├─────────────────────────────────────────────────────────┤
-│              BACKEND (Render.com)                       │
-│            Node.js + Express + Socket.IO                │
-│     ┌────────────────────────────────────────┐          │
-│     │  AI Orchestrator (aiService.js)         │          │
-│     │  ┌─────────┐     ┌──────────────────┐  │          │
-│     │  │  LSTM   │  OR │   LLM (GPT/Gem)  │  │          │
-│     │  │ Service │     │   API Gateway    │  │          │
-│     │  └────┬────┘     └──────────────────┘  │          │
-│     └───────┼────────────────────────────────┘          │
-│             ↕                                           │
-├─────────────────────────────────────────────────────────┤
-│           ML SERVICE (Render.com)                       │
-│         Python FastAPI + TensorFlow                     │
-│     BiLSTM Model (alzheimer_lstm_model.keras)           │
-├─────────────────────────────────────────────────────────┤
-│              DATABASE (Supabase)                        │
-│    PostgreSQL + Realtime + Auth + Row Level Security    │
-└─────────────────────────────────────────────────────────┘
+Use Node.js 22 and npm. Run these commands from the repository root.
+
+```sh
+cd frontend
+npm ci
+npm run build
 ```
 
-## 📁 Project Structure
+For development, create an untracked `frontend/.env.local` with your own test project's `VITE_API_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Then run `npm run dev`. A successful web build does not exercise authentication, inference, SMS delivery or Android packaging.
 
-```
-safewatch/
-├── backend/                    ← Node.js/Express
-│   ├── src/
-│   │   ├── index.js            ← Server entry point
-│   │   ├── middleware/auth.js  ← JWT + admin guard
-│   │   ├── services/
-│   │   │   ├── aiService.js    ← LSTM/LLM orchestrator ⭐
-│   │   │   └── socketService.js← Real-time streaming
-│   │   └── routes/
-│   │       ├── admin.js        ← AI mode switcher ⭐
-│   │       ├── analysis.js     ← /analyze endpoint
-│   │       ├── ai.js           ← Chat streaming
-│   │       ├── sensor.js       ← Sensor data ingestion
-│   │       ├── patients.js     ← Patient CRUD
-│   │       ├── alerts.js       ← Alert management
-│   │       └── notify.js       ← SMS/emergency
-│   ├── migrations/
-│   │   └── 001_admin_settings.sql
-│   ├── .env.example
-│   └── package.json
-│
-├── frontend/                   ← React/Vite
-│   ├── src/
-│   │   ├── App.tsx             ← Routes + layout
-│   │   ├── lib/api.ts          ← Backend API client ⭐
-│   │   ├── hooks/useAuth.tsx   ← Auth context
-│   │   ├── integrations/supabase/client.ts
-│   │   └── pages/
-│   │       ├── Dashboard.tsx   ← Real-time monitoring
-│   │       ├── AdminDashboard.tsx ← AI mode control ⭐
-│   │       ├── AIAssistant.tsx ← Streaming chat
-│   │       ├── Patients.tsx    ← Patient management
-│   │       ├── Alerts.tsx      ← Alert center
-│   │       ├── Settings.tsx    ← User + AI settings
-│   │       └── Auth.tsx        ← Login/Register
-│   ├── capacitor.config.ts     ← Android APK config
-│   ├── vercel.json
-│   └── package.json
-│
-├── ml-service/                 ← Python FastAPI
-│   ├── main.py                 ← LSTM inference API
-│   ├── requirements.txt
-│   ├── Dockerfile
-│   ├── alzheimer_lstm_model.keras  ← PUT YOUR MODEL HERE
-│   ├── feature_scaler.pkl          ← PUT YOUR SCALER HERE
-│   └── model_config.json           ← PUT YOUR CONFIG HERE
-│
-├── render.yaml                 ← Render deployment config
-└── README.md
-```
+## System overview
 
----
+| Component | Responsibility | Entry point |
+| --- | --- | --- |
+| React, Vite and Capacitor | Web dashboard and mobile integration | [App.tsx](frontend/src/App.tsx) |
+| Express and Socket.IO | Sensor ingestion, analysis and alert routes | [Server](backend/src/index.js) |
+| Supabase | Storage and authentication | [Admin settings migration](backend/migrations/001_admin_settings.sql) |
+| FastAPI and Keras | Windowed inference with optional blood pressure inputs | [ML service](ml-service/main.py) |
 
-## 🚀 Deployment Guide
+The bundled [v3 configuration](ml-service/safewatch_v3_config.json) specifies 10 readings per window and 48 features per reading. The Keras model has the same input dimensions. The model, scaler and configuration must stay together. Load only trusted artifacts.
 
-### Step 0 — Prerequisites
-- Supabase project (existing)
-- Render.com account (free)
-- Vercel account (free)
-- GitHub repository
+## Deployment notes
 
----
+Use an isolated test environment. A complete deployment needs a Supabase schema for the application tables. The included admin migration assumes existing tables. Review hosting costs and permissions before provisioning resources.
 
-### Step 1 — Supabase Migration
+### Database and model
 
-Run this SQL in your **Supabase SQL Editor**:
+Review [the migration](backend/migrations/001_admin_settings.sql) against your test schema. The repository already includes `safewatch_v3_model.keras`, `safewatch_v3_scaler.pkl` and `safewatch_v3_config.json` in `ml-service/`. The original Render blueprint uses older filenames. Verify all three path settings before attempting to load a model.
 
-```sql
--- Copy content from: backend/migrations/001_admin_settings.sql
-```
-
----
-
-### Step 2 — Add ML Model Files
-
-Copy your trained model files into `ml-service/`:
-```
-ml-service/
-├── alzheimer_lstm_model.keras   ← from Colab training
-├── feature_scaler.pkl           ← from Colab training
-└── model_config.json            ← from Colab training
-```
-
----
-
-### Step 3 — Deploy to Render (Backend + ML)
+### Backend services
 
 1. Push this entire folder to GitHub
 2. Go to [render.com](https://render.com) → New → Blueprint
@@ -134,12 +44,12 @@ ml-service/
 
 **Backend env vars:**
 ```
-SUPABASE_URL=https://uglsvmcekiexewbtsngp.supabase.co
+SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_ANON_KEY=your_key
 SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 FRONTEND_URL=https://your-app.vercel.app
 OPENAI_API_KEY=your_key  (or GEMINI_API_KEY)
-ML_SERVICE_URL=https://safewatch-ml.onrender.com
+ML_SERVICE_URL=https://your-ml-service.onrender.com
 ML_SERVICE_API_KEY=some_shared_secret_key
 ```
 
@@ -148,18 +58,18 @@ ML_SERVICE_API_KEY=some_shared_secret_key
 ML_SERVICE_API_KEY=same_shared_secret_key_as_above
 ```
 
-5. Note your backend URL: `https://safewatch-backend.onrender.com`
+5. Note your backend URL: `https://your-backend.onrender.com`
 
 ---
 
-### Step 4 — Deploy Frontend to Vercel
+### Web frontend
 
 1. Go to [vercel.com](https://vercel.com) → New Project
 2. Import GitHub repo → set **Root Directory** to `frontend`
 3. Add environment variables:
 ```
-VITE_API_URL=https://safewatch-backend.onrender.com
-VITE_SUPABASE_URL=https://uglsvmcekiexewbtsngp.supabase.co
+VITE_API_URL=https://your-backend.onrender.com
+VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your_anon_key
 ```
 4. Deploy → get your Vercel URL
@@ -168,14 +78,14 @@ VITE_SUPABASE_ANON_KEY=your_anon_key
 
 ---
 
-### Step 5 — Build Android APK
+### Android build
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run build
 
-# Install Capacitor
+# Add the native platform once
 npx cap add android
 npx cap sync android
 
@@ -187,97 +97,23 @@ In Android Studio: **Build → Generate Signed Bundle/APK → APK**
 
 ---
 
-## ⭐ AI Mode Switching (Admin Feature)
+## Analysis modes
 
-The admin can control which AI engine analyzes patient data:
+The [analysis service](backend/src/services/aiService.js) can call a local model service, an external language model or both in sequence. In automatic mode, model errors can send records to the external provider. Use only fictitious examples and disable outbound integrations during local tests.
 
-| Mode | Behavior | Best For |
-|------|----------|----------|
-| **LSTM** | Uses trained BiLSTM model only | Offline, fast, no API cost |
-| **LLM** | Uses GPT-4o or Gemini only | Rich clinical explanations |
-| **Auto** | LSTM first → LLM fallback | Production (recommended) |
+## Sensor input
 
-**Via Admin Dashboard UI:** Settings tab → AI Engine card → click mode button
+The [sensor route](backend/src/routes/sensor.js) accepts a device identifier and a list of readings at `POST /api/sensor/reading`. This example uses fictional values.
 
-**Via API:**
-```bash
-PUT /api/admin/ai-mode
-{ "mode": "lstm" }                          # Global
-{ "mode": "llm", "patient_id": "uuid" }     # Per-patient
-```
-
----
-
-## 🔌 Sensor Data API
-
-Send wearable data to the backend:
-
-```bash
-POST /api/sensor/reading
-Content-Type: application/json
-
+```json
 {
-  "device_id": "SW-A1B2C3",
+  "device_id": "DEMO-001",
   "readings": [
-    { "ax": 272, "ay": 13524, "az": 7848, "gx": -679, "gy": -183, "gz": -61 },
-    ...
+    { "ax": 0, "ay": 0, "az": 1, "gx": 0, "gy": 0, "gz": 0 }
   ]
 }
 ```
 
-Or real-time via Socket.IO:
-```javascript
-socket.emit('sensor_reading', {
-  patientId: 'uuid',
-  ax: 272, ay: 13524, az: 7848,
-  gx: -679, gy: -183, gz: -61
-});
-```
+## Security boundaries
 
----
-
-## 🧠 LSTM Model Details
-
-| Parameter | Value |
-|-----------|-------|
-| Architecture | Bidirectional LSTM × 2 + Multi-Head Attention |
-| Input | (100 timesteps, 21 features) |
-| Features | 6 raw IMU + 15 engineered |
-| Regularization | Dropout 0.4 + BatchNorm + L2 + Early Stopping |
-| Output | Crisis probability [0,1] |
-| Sampling rate | 50 Hz |
-| Window | 2 seconds |
-
----
-
-## 📞 API Reference
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | /health | Server health check |
-| POST | /api/auth/login | Sign in |
-| GET | /api/patients | List patients |
-| POST | /api/patients | Add patient |
-| POST | /api/sensor/reading | Ingest sensor data |
-| POST | /api/analysis/anomaly | Run LSTM/LLM analysis |
-| GET | /api/alerts | Get alerts |
-| PUT | /api/alerts/:id/acknowledge | Acknowledge alert |
-| POST | /api/ai/chat | Streaming AI chat |
-| PUT | /api/admin/ai-mode | Switch AI mode (admin) |
-| GET | /api/admin/stats | System statistics (admin) |
-| POST | /api/notify/emergency | Send SMS alert |
-
----
-
-## 🛡️ Security
-
-- JWT auth via Supabase on all routes
-- Admin role guard on `/api/admin/*`
-- Helmet.js security headers
-- Rate limiting (200 req/min global, 20/15min for auth)
-- CORS restricted to frontend URL + Capacitor
-- ML service protected by shared API key
-
----
-
-*SafeWatch v2.0 — PFA Biomedical Engineering*
+Keep service-role keys, messaging credentials and provider tokens on the server. All Vite variables are visible to browsers. Review access controls on each route, especially sensor ingestion, before exposing the API. Set a strong shared `ML_SERVICE_API_KEY` on both services. Leave SMS disabled in demonstrations.
