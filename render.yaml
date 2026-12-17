@@ -28,7 +28,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: DEFAULT_AI_MODE
-        value: auto
+        value: lstm
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_BASE_URL
@@ -59,8 +59,8 @@ services:
       - key: ML_SERVICE_API_KEY
         sync: false          # Must match backend's ML_SERVICE_API_KEY
       - key: MODEL_PATH
-        value: alzheimer_lstm_model.keras
+        value: safewatch_v3_model.keras
       - key: SCALER_PATH
-        value: feature_scaler.pkl
+        value: safewatch_v3_scaler.pkl
       - key: CONFIG_PATH
-        value: model_config.json
+        value: safewatch_v3_config.json
