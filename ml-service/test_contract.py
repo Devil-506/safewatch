@@ -54,3 +54,31 @@ class ModelContractTests(unittest.TestCase):
             self.assertEqual(rows.shape, (10, 47))
             np.testing.assert_array_equal(rows[:, 0], [1] * 9 + [2])
             np.testing.assert_array_equal(rows[:, 18], np.zeros(10))
+
+    def test_missing_api_key_fails_closed(self):
+        with patch.object(main, "ML_API_KEY", ""):
+            with self.assertRaises(HTTPException) as error:
+                main.verify_api_key("example")
+            self.assertEqual(error.exception.status_code, 503)
+
+    def test_invalid_api_key_rejected(self):
+        with patch.object(main, "ML_API_KEY", "example"):
+            with self.assertRaises(HTTPException) as error:
+                main.verify_api_key("wrong")
+            self.assertEqual(error.exception.status_code, 403)
+            self.assertEqual(main.verify_api_key("example"), "example")
+
+    def test_invalid_model_output(self):
+        with patch.dict(CONFIG, n_features=47, feature_names=main.FEATURE_NAMES_V2):
+            self.model.predict.return_value = np.array([[np.nan]])
+            with self.assertRaises(HTTPException) as error:
+                main.predict_window(main.WindowRequest(readings=[reading()]))
+            self.assertEqual(error.exception.status_code, 503)
+
+    def test_nonfinite_scaled_features(self):
+        with patch.dict(CONFIG, n_features=47, feature_names=main.FEATURE_NAMES_V2):
+            self.scaler.transform.side_effect = lambda arr: np.full_like(arr, np.nan)
+            with self.assertRaises(HTTPException) as error:
+                main.predict_window(main.WindowRequest(readings=[reading()]))
+            self.assertEqual(error.exception.status_code, 503)
+            self.model.predict.assert_not_called()
