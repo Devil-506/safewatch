@@ -10,6 +10,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 const axios   = require('axios');
+const { validateInference } = require('./inferenceContract');
 const logger  = require('../utils/logger');
 const { supabaseAdmin } = require('../utils/supabase');
 
@@ -68,11 +69,11 @@ async function callLSTM(sensorData) {
     }
   );
 
-  const result = response.data;
+  const result = validateInference(response.data);
 
   // Translate LSTM binary result → rich analysis object
   const isCrisis = result.label === 1;
-  const prob     = result.probability || 0;
+  const prob     = result.probability;
 
   return {
     source: 'lstm',
@@ -270,7 +271,7 @@ async function analyzePatientData(patientId, windowMinutes = 10) {
       logger.info('✅ Used LSTM model');
     } catch (err) {
       // Invalid inputs and schema errors must not trigger an external transfer.
-      if (err.response?.status === 422 || err.response?.data?.detail === 'feature_schema_mismatch') {
+      if (err.code === 'ML_INVALID_RESULT' || err.response?.status === 422 || err.response?.data?.detail === 'feature_schema_mismatch') {
         throw err;
       }
       logger.warn(`LSTM unavailable, falling back to LLM: ${err.message}`);
