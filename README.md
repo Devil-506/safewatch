@@ -6,9 +6,15 @@ Biomedical engineering prototype for exploring wearable motion signals and careg
 
 **Research prototype only.** Use synthetic records. Do not rely on this project for emergencies, diagnosis or patient monitoring. The current feature extractor returns 47 columns, while the bundled model expects 48. The missing `acc_cv` column shifts subsequent values. The inference endpoint rejects this mismatch with HTTP 503 rather than padding or silently reordering features. Restore and verify the original training transformation before enabling predictions.
 
+## Real-sensor research benchmark
+
+[Independent activity-recognition study](research/README.md) · [Benchmark workflow and result artifacts](https://github.com/Devil-506/safewatch/actions/workflows/activity-benchmark.yml)
+
+The UCI HAR study compares a majority-class baseline and logistic regression on the official subject-separated smartphone inertial dataset. It measures sensitivity to missing samples without changing the bundled model or claiming clinical performance.
+
 ## How much signal can a short dropout hide?
 
-[Try the browser experiment](https://ai-chatbot-frontend-bay.vercel.app/labs/mouvement.html) or run `python signal_lab/quality.py --gap-ms 300` from this directory. No account, hardware, or third-party dependencies are needed. Run `python -m unittest discover -s signal_lab` to check the experiment.
+[Try the browser experiment](https://habib-projects-portfolio.vercel.app/labs/mouvement.html) or run `python signal_lab/quality.py --gap-ms 300` from this directory. No account, hardware, or third-party dependencies are needed. Run `python -m unittest discover -s signal_lab` to check the experiment.
 
 At 50 Hz, a 300 ms gap removes just 15 of 500 samples. If the gap covers the simulated impulse, the recorded peak falls from 7.30 to 1.46 m/s² despite 97% coverage. The experiment preserves gaps as missing values. It measures signal loss only and does not use the prediction service.
 
