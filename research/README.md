@@ -19,7 +19,18 @@ python -m unittest research.test_har_benchmark
 python -m research.har_benchmark --output har-results.json
 ```
 
-Use `--archive /path/to/download.zip` if the official server is unavailable. GitHub Actions uploads the results JSON for the exact source revision. No scores are claimed before that run completes.
+Use `--archive /path/to/download.zip` if the official server is unavailable. GitHub Actions uploads the results JSON for the exact source revision. ## Measured results (18 December 2026)
+
+[Successful benchmark run and JSON artifact](https://github.com/Devil-506/safewatch/actions/runs/50263060930), revision `feb4430`.
+
+| Central missing block | Coverage | Logistic regression balanced accuracy |
+|---|---:|---:|
+| 0 ms | 100% | 84.52% |
+| 100 ms | 96.09% | 84.83% |
+| 300 ms | 88.28% | 85.18% |
+| 600 ms | 76.56% | 84.32% |
+
+Four unit tests passed and the official participant-separated dataset completed successfully. These changes are descriptive, not evidence that removing samples improves classification. The dropout location is fixed at the window center, and the result cannot be generalized to missing-data mechanisms or fall detection. The complete artifact contains the baseline, macro-F1, per-class measures and confusion matrices.
 
 ## Citation
 
